@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黑板多小车协同探索 WebDisplay</title>
+    <link rel="stylesheet" href="/webdisplay/view.css?v=10">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-brand">
+            <p class="eyebrow">WebDisplay</p>
+            <h1>多小车协同探索</h1>
+        </div>
+        <div class="header-stats" id="headerStats">
+            <span>Tick <strong id="tickValue">-</strong></span>
+            <span>探索 <strong id="exploredPercentValue">0%</strong></span>
+            <span>算法 <strong id="taskStrategyValue">-</strong></span>
+        </div>
+        <div id="phaseBadge" class="phase-badge phase-setup">配置</div>
+        <div id="connectionStatus" class="connection-status status-offline" title="请通过 http://localhost:8080/view.html 访问">未连接</div>
+    </header>
+
+    <main class="app-shell">
+        <section class="map-section panel">
+            <div class="map-toolbar">
+                <div class="panel-title-row">
+                    <h2>地图</h2>
+                    <div id="mapMeta" class="muted">等待配置</div>
+                </div>
+                <div id="mapViewportControls" class="map-viewport-controls is-hidden">
+                    <label>缩放
+                        <input id="mapZoomInput" type="range" min="40" max="160" value="100">
+                        <span id="mapZoomValue">100%</span>
+                    </label>
+                </div>
+            </div>
+            <details class="legend-details" open>
+                <summary>图例</summary>
+                <div class="legend legend-compact">
+                    <span><i class="legend-box cell-unknown"></i>未知</span>
+                    <span><i class="legend-box cell-draft-obstacle"></i>预设障碍</span>
+                    <span><i class="legend-dot robot-dot"></i>小车</span>
+                    <span><i class="legend-box cell-free"></i>已探索</span>
+                    <span><i class="legend-box cell-obstacle"></i>已探测障碍</span>
+                    <span><i class="legend-box cell-frontier"></i>前沿</span>
+                    <span><i class="legend-dot target-dot"></i>目标</span>
+                    <span><i class="legend-box path-cell"></i>路径</span>
+                </div>
+            </details>
+            <div id="mapEditHint" class="map-edit-hint">设置地图 → 点选障碍 → 完成配置</div>
+            <div id="mapGrid" class="map-grid empty-map">暂无地图数据</div>
+        </section>
+
+        <aside class="sidebar panel">
+            <nav class="sidebar-tabs" role="tablist">
+                <button type="button" class="sidebar-tab is-active" data-tab="control">控制</button>
+                <button type="button" class="sidebar-tab" data-tab="robots">小车</button>
+                <button type="button" class="sidebar-tab" data-tab="tasks">任务</button>
+                <button type="button" class="sidebar-tab" data-tab="advanced">高级</button>
+            </nav>
+
+            <div class="sidebar-body">
+                <div id="tab-control" class="tab-panel is-active">
+                    <section id="setupPanel" class="sidebar-block">
+                        <h3>地图配置</h3>
+                        <div class="form-grid form-grid-compact">
+                            <label>宽<input id="widthInput" type="number" min="3" max="100" value="10"></label>
+                            <label>高<input id="heightInput" type="number" min="3" max="100" value="10"></label>
+                            <label>车数<input id="robotCountInput" type="number" min="1" max="100" value="2"></label>
+                        </div>
+                        <div class="button-row button-row-compact">
+                            <button id="toggleObstacleEditButton" type="button" class="button-secondary is-active">障碍编辑</button>
+                            <button id="clearObstaclesButton" type="button" class="button-secondary">清空</button>
+                        </div>
+                        <button id="initButton" type="button" class="button-primary-large">完成配置</button>
+                        <div id="obstacleSummary" class="hint-box">已选障碍物：0 个</div>
+                    </section>
+
+                    <section id="runPanel" class="sidebar-block is-hidden">
+                        <h3>运行</h3>
+                        <label class="inline-label">Tick 间隔(ms)
+                            <input id="tickIntervalInput" type="number" min="100" value="800">
+                        </label>
+                        <div class="button-row button-row-compact">
+                            <button id="autoRunButton" type="button" class="button-primary">自动运行</button>
+                            <button id="pauseButton" type="button">暂停</button>
+                            <button id="tickButton" type="button">单步</button>
+                        </div>
+                        <div class="button-row button-row-compact">
+                            <button id="reEditButton" type="button" class="button-secondary">重新编辑</button>
+                            <button id="refreshButton" type="button" class="button-secondary">刷新</button>
+                        </div>
+                    </section>
+
+                    <section class="sidebar-block sidebar-block-muted">
+                        <div class="mini-stats">
+                            <div><span>导航</span><strong id="navAlgorithmValue">Hybrid A*</strong></div>
+                            <div><span>后端</span><strong id="backendStateValue">未连接</strong></div>
+                            <div><span>刷新</span><strong id="lastRefreshValue">-</strong></div>
+                        </div>
+                    </section>
+                </div>
+
+                <div id="tab-robots" class="tab-panel">
+                    <section id="robotControlPanel" class="sidebar-block">
+                        <h3>单车控制</h3>
+                        <div id="robotControls" class="robot-controls"></div>
+                    </section>
+                    <section id="carsPanel" class="sidebar-block">
+                        <h3>状态列表</h3>
+                        <div id="carsTable" class="table-wrap table-wrap-compact"></div>
+                    </section>
+                </div>
+
+                <div id="tab-tasks" class="tab-panel">
+                    <section id="tasksPanel" class="sidebar-block">
+                        <h3>任务列表</h3>
+                        <div id="tasksTable" class="table-wrap table-wrap-compact"></div>
+                    </section>
+                </div>
+
+                <div id="tab-advanced" class="tab-panel">
+                    <section id="navReqPanel" class="sidebar-block">
+                        <h3>导航请求</h3>
+                        <div id="navigationRequestsTable" class="table-wrap table-wrap-compact"></div>
+                    </section>
+                    <section id="navPlanPanel" class="sidebar-block">
+                        <h3>导航计划</h3>
+                        <div id="navigationPlansTable" class="table-wrap table-wrap-compact"></div>
+                    </section>
+                    <section id="conflictsPanel" class="sidebar-block">
+                        <h3>冲突</h3>
+                        <div id="conflictsTable" class="table-wrap table-wrap-compact"></div>
+                    </section>
+                    <section id="rawPanel" class="sidebar-block">
+                        <details>
+                            <summary>原始 JSON</summary>
+                            <pre id="rawJson" class="raw-json">{}</pre>
+                        </details>
+                    </section>
+                </div>
+            </div>
+
+            <div id="messageBox" class="message-box message-box-footer">请通过 http://localhost:8080/view.html 打开本页。</div>
+        </aside>
+    </main>
+
+    <script src="/webdisplay/blackboard-api.js?v=10"></script>
+    <script src="/webdisplay/view-model.js?v=10"></script>
+    <script src="/webdisplay/view-renderer.js?v=10"></script>
+    <script src="/webdisplay/view-controller.js?v=11"></script>
+</body>
+</html>
